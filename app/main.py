@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import socket
 from contextlib import asynccontextmanager
@@ -31,28 +32,45 @@ def detect_instance_host(eureka_url: str) -> str:
 async def lifespan(app: FastAPI):
     s = get_settings()
     eureka_started = False
+    eureka_task: asyncio.Task | None = None
     if s.openai_api_key.strip() == "":
         log.warning("OPENAI_API_KEY chưa được cấu hình - chatbot sẽ trả thông báo 'chưa cấu hình'.")
     if s.eureka_enabled:
-        try:
-            from py_eureka_client import eureka_client
+        from py_eureka_client import eureka_client
 
-            # Không để thư viện tự đoán IP: trên Windows nó hay lấy nhầm card mạng ảo
-            # (169.254.x.x) khiến gateway không gọi tới được chatbot.
-            host = s.eureka_instance_host or detect_instance_host(s.eureka_url)
-            kwargs = {"instance_host": host, "instance_ip": host}
-            log.info("Đăng ký Eureka với địa chỉ %s:%s", host, s.chatbot_service_port)
-            await eureka_client.init_async(
-                eureka_server=s.eureka_url,
-                app_name="chatbot-service",
-                instance_port=s.chatbot_service_port,
-                **kwargs,
-            )
-            eureka_started = True
-            log.info("Đã đăng ký Eureka: %s", s.eureka_url)
-        except Exception as e:  # noqa: BLE001 - lỗi Eureka không được làm sập service
-            log.error("Không đăng ký được Eureka (%s). Gateway lb://chatbot-service sẽ không thấy service.", e)
+        # Không để thư viện tự đoán IP: trên Windows nó hay lấy nhầm card mạng ảo
+        # (169.254.x.x) khiến gateway không gọi tới được chatbot.
+        host = s.eureka_instance_host or detect_instance_host(s.eureka_url)
+
+        async def _register_eureka() -> None:
+            nonlocal eureka_started
+            while True:
+                try:
+                    log.info("Đăng ký Eureka với địa chỉ %s:%s", host, s.chatbot_service_port)
+                    await eureka_client.init_async(
+                        eureka_server=s.eureka_url,
+                        app_name="chatbot-service",
+                        instance_port=s.chatbot_service_port,
+                        instance_host=host,
+                        instance_ip=host,
+                    )
+                    eureka_started = True
+                    log.info("Đã đăng ký Eureka: %s", s.eureka_url)
+                    return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:  # noqa: BLE001 - lỗi Eureka không được làm sập service
+                    log.warning(
+                        "Chưa đăng ký được Eureka (%s). Thử lại sau 5 giây...",
+                        e,
+                    )
+                    await asyncio.sleep(5)
+
+        eureka_task = asyncio.create_task(_register_eureka())
     yield
+    if eureka_task is not None and not eureka_task.done():
+        eureka_task.cancel()
+        await asyncio.gather(eureka_task, return_exceptions=True)
     if eureka_started:
         try:
             await eureka_client.stop_async()
