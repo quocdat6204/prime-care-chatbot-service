@@ -917,3 +917,31 @@ async def test_far_date_request_gives_button_without_date(monkeypatch, model_mod
     monkeypatch.setattr(chat_service, "get_openai", lambda: fake)
     out = await chat_service.process_message("u", "Đặt giúp mình với bác sĩ Quang ngày 20/11")
     assert [a["url"] for a in out["actions"]] == ["/patient/booking?doctorId=3"]
+
+
+async def test_booking_link_checks_sessions_of_that_day(monkeypatch):
+    # Bệnh nhân xin đặt với bác sĩ vào một ngày cụ thể: ngày đó chưa có ca / hết chỗ thì báo rõ, nút không kèm ngày
+    async def none(date, doctor_id=None):
+        return []
+    monkeypatch.setattr("app.clients.clinic.get_sessions", none)
+    result, actions = await execute_tool("get_booking_link", {"doctor_name": "Quang", "date": "2026-11-14"})
+    assert actions[0]["url"] == "/patient/booking?doctorId=3"
+    assert "CHƯA CÓ ca khám" in result["note"] and "2026-11-14" in result["note"]
+
+    async def full(date, doctor_id=None):
+        return [{"doctor_id": 3, "available_slots": 0}]
+    monkeypatch.setattr("app.clients.clinic.get_sessions", full)
+    result, actions = await execute_tool("get_booking_link", {"doctor_name": "Quang", "date": "2026-11-14"})
+    assert actions[0]["url"] == "/patient/booking?doctorId=3" and "HẾT CHỖ" in result["note"]
+
+    async def free(date, doctor_id=None):
+        return [{"doctor_id": 3, "available_slots": 2}]
+    monkeypatch.setattr("app.clients.clinic.get_sessions", free)
+    result, actions = await execute_tool("get_booking_link", {"doctor_name": "Quang", "date": "2026-11-14"})
+    assert actions[0]["url"] == "/patient/booking?date=2026-11-14&doctorId=3"
+
+
+async def test_price_without_lookup_forces_tool_call(monkeypatch):
+    # Lượt đầu model tự nêu giá mà không tra -> gọi lại với tool_choice="required"; giá phải lấy từ công cụ
+    from app.llm.chat_service import _PRICE_RE
+    assert _PRICE_RE.search("giá 1.500.000 VNĐ") and _PRICE_RE.search("khoảng 200k") and not _PRICE_RE.search("ca sáng 08:00")

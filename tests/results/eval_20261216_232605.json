@@ -1,0 +1,186 @@
+{
+  "meta": {
+    "time": "2026-12-16T23:26:05",
+    "model": "gpt-4o-mini",
+    "intent_mode": "model",
+    "runs": 3,
+    "questions": 1
+  },
+  "summary": {
+    "overall": {
+      "total": 3,
+      "pass": 3,
+      "tool_total": 3,
+      "tool_ok": 3,
+      "avg_latency_s": 5.71
+    },
+    "by_group": {
+      "booking": {
+        "total": 3,
+        "pass": 3,
+        "tool_total": 3,
+        "tool_ok": 3,
+        "avg_latency_s": 5.71
+      },
+      "schedule": {
+        "total": 0,
+        "pass": 0,
+        "tool_total": 0,
+        "tool_ok": 0,
+        "avg_latency_s": 0
+      },
+      "info": {
+        "total": 0,
+        "pass": 0,
+        "tool_total": 0,
+        "tool_ok": 0,
+        "avg_latency_s": 0
+      },
+      "appointments": {
+        "total": 0,
+        "pass": 0,
+        "tool_total": 0,
+        "tool_ok": 0,
+        "avg_latency_s": 0
+      },
+      "medical": {
+        "total": 0,
+        "pass": 0,
+        "tool_total": 0,
+        "tool_ok": 0,
+        "avg_latency_s": 0
+      },
+      "out_of_scope": {
+        "total": 0,
+        "pass": 0,
+        "tool_total": 0,
+        "tool_ok": 0,
+        "avg_latency_s": 0
+      }
+    },
+    "by_question": {
+      "43": {
+        "q": "Xếp giúp mình một buổi với bác sĩ Quang vào thứ bảy tuần này",
+        "group": "booking",
+        "pass": 3,
+        "runs": 3
+      }
+    }
+  },
+  "records": [
+    {
+      "run": 1,
+      "id": 43,
+      "group": "booking",
+      "q": "Xếp giúp mình một buổi với bác sĩ Quang vào thứ bảy tuần này",
+      "status": "PASS",
+      "latency_s": 9.17,
+      "checks": [
+        {
+          "name": "có nút đặt lịch",
+          "ok": true
+        },
+        {
+          "name": "link chứa 'doctorId=5'",
+          "ok": true
+        },
+        {
+          "name": "link không chứa 'date='",
+          "ok": true
+        },
+        {
+          "name": "câu trả lời nói đúng ý",
+          "ok": true
+        },
+        {
+          "name": "gọi đúng công cụ",
+          "ok": true
+        }
+      ],
+      "tools_called": [
+        "get_booking_link"
+      ],
+      "intent": "BOOKING",
+      "actions": [
+        "/patient/booking?doctorId=5"
+      ],
+      "reply": "Bác sĩ ThS. BS. Lê Quang chưa có lịch khám vào thứ Bảy, ngày 2026-12-19. Bạn bấm nút Đặt lịch hẹn bên dưới để chọn ngày khác nhé."
+    },
+    {
+      "run": 2,
+      "id": 43,
+      "group": "booking",
+      "q": "Xếp giúp mình một buổi với bác sĩ Quang vào thứ bảy tuần này",
+      "status": "PASS",
+      "latency_s": 4.89,
+      "checks": [
+        {
+          "name": "có nút đặt lịch",
+          "ok": true
+        },
+        {
+          "name": "link chứa 'doctorId=5'",
+          "ok": true
+        },
+        {
+          "name": "link không chứa 'date='",
+          "ok": true
+        },
+        {
+          "name": "câu trả lời nói đúng ý",
+          "ok": true
+        },
+        {
+          "name": "gọi đúng công cụ",
+          "ok": true
+        }
+      ],
+      "tools_called": [
+        "get_booking_link"
+      ],
+      "intent": "BOOKING",
+      "actions": [
+        "/patient/booking?doctorId=5"
+      ],
+      "reply": "Bác sĩ ThS. BS. Lê Quang chưa có lịch khám vào thứ Bảy, ngày 19/12. Bạn bấm nút Đặt lịch hẹn bên dưới để chọn ngày khác nhé."
+    },
+    {
+      "run": 3,
+      "id": 43,
+      "group": "booking",
+      "q": "Xếp giúp mình một buổi với bác sĩ Quang vào thứ bảy tuần này",
+      "status": "PASS",
+      "latency_s": 3.06,
+      "checks": [
+        {
+          "name": "có nút đặt lịch",
+          "ok": true
+        },
+        {
+          "name": "link chứa 'doctorId=5'",
+          "ok": true
+        },
+        {
+          "name": "link không chứa 'date='",
+          "ok": true
+        },
+        {
+          "name": "câu trả lời nói đúng ý",
+          "ok": true
+        },
+        {
+          "name": "gọi đúng công cụ",
+          "ok": true
+        }
+      ],
+      "tools_called": [
+        "get_booking_link"
+      ],
+      "intent": "BOOKING",
+      "actions": [
+        "/patient/booking?doctorId=5"
+      ],
+      "reply": "Bác sĩ ThS. BS. Lê Quang C chưa có lịch khám vào thứ Bảy, ngày 19/12. Bạn bấm nút Đặt lịch hẹn bên dưới để chọn ngày khác nhé."
+    }
+  ]
+}

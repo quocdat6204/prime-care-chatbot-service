@@ -23,3 +23,14 @@ def model_mode(monkeypatch):
     s = get_settings()
     monkeypatch.setattr(s, "intent_mode", "model")
     return s
+
+
+@pytest.fixture(autouse=True)
+def default_sessions(request, monkeypatch):
+    """Không gọi clinic-service thật trong unit test: mặc định ngày nào cũng có 1 ca còn chỗ
+    (test cần dữ liệu khác thì tự monkeypatch lại)."""
+    async def one_free(date, doctor_id=None):
+        return [{"doctor_id": doctor_id or 3, "date": date, "available_slots": 2}]
+
+    if "get_sessions" not in request.node.name:  # test của chính hàm get_sessions thì giữ hàm thật
+        monkeypatch.setattr("app.clients.clinic.get_sessions", one_free)

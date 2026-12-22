@@ -62,7 +62,7 @@ def no_redis(monkeypatch):
 
 async def test_tool_loop_returns_reply_and_booking_action(monkeypatch):
     async def fake_sessions(date, doctor_id=None):
-        return [{"doctor_id": 2, "doctor_name": "BS A", "shift": "Ca sáng", "available_slots": 3}]
+        return [{"doctor_id": 2, "doctor_name": "BS B", "shift": "Ca sáng", "available_slots": 3}]
 
     monkeypatch.setattr("app.clients.clinic.get_sessions", fake_sessions)
     fake = FakeOpenAI(
@@ -71,14 +71,14 @@ async def test_tool_loop_returns_reply_and_booking_action(monkeypatch):
                 _tool_call("c1", "get_schedule", {"date": "2026-11-12", "doctor_id": 2}),
                 _tool_call("c2", "get_booking_link", {"date": "2026-11-12", "doctor_id": 2}),
             ]),
-            _resp(content="Ngày mai BS A còn 3 chỗ ca sáng."),
+            _resp(content="Ngày mai BS B còn 3 chỗ ca sáng."),
         ]
     )
     monkeypatch.setattr(chat_service, "get_openai", lambda: fake)
 
-    out = await chat_service.process_message("u1", "BS A ngày mai còn lịch không?")
+    out = await chat_service.process_message("u1", "BS B ngày mai còn lịch không?")
 
-    assert out["reply"] == "Ngày mai BS A còn 3 chỗ ca sáng."
+    assert out["reply"] == "Ngày mai BS B còn 3 chỗ ca sáng."
     assert out["intent"] == "BOOKING"
     assert out["actions"] == [{"type": "booking", "label": "Đặt lịch hẹn", "url": "/patient/booking?date=2026-11-12&doctorId=2"}]
     # lần gọi thứ 2 phải chứa kết quả tool
@@ -228,10 +228,13 @@ async def test_my_appointments_button(monkeypatch):
 
 
 async def test_no_button_for_unrelated_questions(monkeypatch):
-    fake = FakeOpenAI([_resp(content="Nhổ răng khôn giá 500.000 VNĐ.")])
+    # Lượt đầu nêu giá mà chưa tra cứu -> bị ép gọi công cụ (tool_choice="required")
+    fake = FakeOpenAI([_resp(content="Nhổ răng khôn giá 500.000 VNĐ."),
+                       _resp(content="Nhổ răng khôn giá 500.000 VNĐ.")])
     monkeypatch.setattr(chat_service, "get_openai", lambda: fake)
     out = await chat_service.process_message("u1", "Giá nhổ răng khôn bao nhiêu?")
     assert out["actions"] == []
+    assert fake.calls[1]["tool_choice"] == "required"
 
 
 async def test_button_when_bot_offers_booking(monkeypatch):

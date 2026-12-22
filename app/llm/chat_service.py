@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,8 @@ EMERGENCY_NOTICE = (
 )
 
 _REASONING_MODEL_PREFIXES = ("o1", "o3", "o4", "gpt-5")
+# Số tiền kiểu "1.500.000 VNĐ", "150.000đ", "200k": nếu model nêu giá mà chưa tra công cụ nào thì bắt tra lại
+_PRICE_RE = re.compile(r"\d{1,3}(?:[.,]\d{3})+\s*(?:vnđ|vnd|đồng|đ)|\d+\s*(?:k|nghìn|ngàn|triệu)\b", re.IGNORECASE)
 
 
 def build_system_prompt(now: datetime | None = None) -> str:
@@ -142,13 +145,14 @@ async def _run_model(user_id: str, user_message: str) -> tuple[str, list[str], l
     async def _call(c):
         return c, await execute_tool(c.function.name, _parse_tool_args(c.function.arguments))
 
+    force_lookup = False  # model nêu giá mà chưa tra dữ liệu -> gọi lại, bắt buộc dùng công cụ
     for round_no in range(s.max_tool_rounds + 1):
         final_round = round_no == s.max_tool_rounds  # hết lượt gọi tool -> ép model trả lời
         resp = await client.chat.completions.create(
             model=s.openai_chat_model,
             messages=messages,
             tools=TOOL_DEFINITIONS,
-            tool_choice="none" if final_round else "auto",
+            tool_choice="none" if final_round else ("required" if force_lookup else "auto"),
             user=_anon_user_tag(user_id),
             **_sampling_kwargs(),
         )
@@ -160,7 +164,12 @@ async def _run_model(user_id: str, user_message: str) -> tuple[str, list[str], l
             )
 
         if not msg.tool_calls:
-            return (msg.content or "").strip() or MSG_BUSY, tools_used, actions
+            text = (msg.content or "").strip()
+            if not tools_used and not force_lookup and not final_round and _PRICE_RE.search(text):
+                force_lookup = True  # giá phải lấy từ dữ liệu thật, không để model tự nghĩ ra
+                continue
+            return text or MSG_BUSY, tools_used, actions
+        force_lookup = False
 
         messages.append(
             {

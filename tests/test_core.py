@@ -64,13 +64,71 @@ async def test_find_doctors_accent_insensitive(monkeypatch):
     assert await find_doctors("xyz") == []
 
 
+_ABC = [
+    {"id": 3, "name": "GS. TS. Nguyễn Văn A", "title": None},
+    {"id": 4, "name": "TS. BS. Trần Thị B", "title": None},
+    {"id": 5, "name": "ThS. BS. Lê Quang C", "title": None},
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("q, ids", [
+    ("C", [5]), ("Quang C", [5]), ("Lê Quang C", [5]), ("bác sĩ C", [5]), ("BS. Quang C", [5]),
+    ("Quang", [5]),                      # không phải tên cuối -> vẫn tìm theo từ
+    ("A", [3]), ("B", [4]),              # trước đây khớp nhầm vì 'a' nằm trong 'van/tran/quang', 'b' trong 'bs'
+    ("van", [3]), ("Lê C", [5]), ("D", []),
+])
+async def test_find_doctors_by_last_name(monkeypatch, q, ids):
+    async def fake_list():
+        return _ABC
+
+    monkeypatch.setattr("app.clients.user.list_doctors", fake_list)
+    assert [d["id"] for d in await find_doctors(q)] == ids
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg, doc_id", [
+    ("đặt lịch bác sĩ C", 5), ("đặt lịch bác sĩ Quang C thứ 2", 5), ("đặt lịch bác sĩ Lê Quang C", 5),
+    ("cho mình đặt lịch bs C nhé", 5), ("đặt lịch bác sĩ Quang", 5),
+    ("đặt lịch bác sĩ A", 3), ("đặt lịch bác sĩ B", 4),
+    ("đặt lịch khám C", None),           # không có 'bác sĩ/bs' -> không đoán
+    ("đặt lịch bác sĩ D", None),
+])
+async def test_match_doctor_in_text_by_last_name(monkeypatch, msg, doc_id):
+    from app.clients.user import match_doctor_in_text
+
+    async def fake_list():
+        return _ABC
+
+    monkeypatch.setattr("app.clients.user.list_doctors", fake_list)
+    assert await match_doctor_in_text(msg) == doc_id
+
+
+@pytest.mark.asyncio
+async def test_last_name_ambiguous_returns_none(monkeypatch):
+    from app.clients.user import match_doctor_in_text
+
+    async def fake_list():
+        return _ABC + [{"id": 9, "name": "BS. Phạm Văn C", "title": None}]
+
+    monkeypatch.setattr("app.clients.user.list_doctors", fake_list)
+    assert {d["id"] for d in await find_doctors("C")} == {5, 9}      # hai bác sĩ tên C -> hỏi lại
+    assert [d["id"] for d in await find_doctors("Quang C")] == [5]
+    assert await match_doctor_in_text("đặt lịch bác sĩ C") is None
+    assert await match_doctor_in_text("đặt lịch bác sĩ Quang C") == 5
+
+
 def test_booking_url():
     assert build_booking_url(None, None) == "/patient/booking"
     assert build_booking_url("2026-11-12", 3) == "/patient/booking?date=2026-11-12&doctorId=3"
 
 
 @pytest.mark.asyncio
-async def test_booking_tool_validates_input():
+async def test_booking_tool_validates_input(monkeypatch):
+    async def fake_list():
+        return [{"id": 5, "name": "Lê Quang C", "title": None}]
+
+    monkeypatch.setattr("app.clients.user.list_doctors", fake_list)  # không phụ thuộc user-service đang chạy
     result, actions = await execute_tool("get_booking_link", {"date": "not-a-date", "doctor_id": "abc"})
     assert actions[0]["url"] == "/patient/booking"  # đầu vào bẩn bị bỏ, không chèn vào URL
     result, actions = await execute_tool("get_booking_link", {"date": "2026-11-12", "doctor_id": 5})

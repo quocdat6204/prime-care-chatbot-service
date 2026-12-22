@@ -110,7 +110,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "date": {"type": "string", "description": "Ngày dạng YYYY-MM-DD, tùy chọn; phải nằm trong 5 ngày tính từ hôm nay"},
+                    "date": {"type": "string", "description": "Ngày dạng YYYY-MM-DD; BẮT BUỘC truyền khi bệnh nhân nêu ngày cụ thể; phải nằm trong 5 ngày tính từ hôm nay"},
                     "doctor_name": {"type": "string", "description": "Tên bác sĩ bệnh nhân nhắc tới, tùy chọn (ưu tiên hơn doctor_id; không tự đoán id)"},
                     "doctor_id": {"type": "integer", "description": "ID bác sĩ, tùy chọn"},
                 },
@@ -279,6 +279,21 @@ async def execute_tool(name: str, args: dict[str, Any]) -> tuple[dict[str, Any],
                     note = (f"Đã tạo nút Đặt lịch nhưng KHÔNG kèm ngày {d} vì ngày này không đặt được. {_window_text()}. "
                             "Hãy nói rõ với bệnh nhân và mời họ chọn ngày trong khoảng đó trên trang đặt lịch.")
                     d = None
+                else:
+                    # Kiểm tra ca của ngày đó: không có ca hoặc hết chỗ thì báo rõ và không gắn ngày vào nút
+                    try:
+                        day_sessions = await clinic.get_sessions(d, doctor["id"] if doctor else None)
+                    except UpstreamError:
+                        day_sessions = None  # không tra được thì giữ hành vi cũ
+                    who = f"Bác sĩ {doctor['name']}" if doctor and doctor.get("name") else "Phòng khám"
+                    if day_sessions is not None and not day_sessions:
+                        note = (f"Đã tạo nút Đặt lịch nhưng KHÔNG kèm ngày {d} vì {who} CHƯA CÓ ca khám nào vào ngày này. "
+                                f"Hãy nói rõ với bệnh nhân: {who} chưa có lịch khám vào ngày {d}; mời họ bấm nút để chọn ngày khác.")
+                        d = None
+                    elif day_sessions and not any((s.get("available_slots") or 0) > 0 for s in day_sessions):
+                        note = (f"Đã tạo nút Đặt lịch nhưng KHÔNG kèm ngày {d} vì các ca khám ngày này "
+                                f"({who}) đã HẾT CHỖ. Hãy nói rõ với bệnh nhân và mời họ bấm nút để chọn ngày khác.")
+                        d = None
             url = build_booking_url(d, doctor["id"] if doctor else None)
             actions.append(booking_action(url))
             return {"ok": True, "note": note}, actions

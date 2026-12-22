@@ -73,7 +73,7 @@ def looks_like_injection(message: str) -> bool:
 
 
 _EMERGENCY_RE = re.compile(
-    r"sung (to )?(lan|xuong)|lan xuong co|sot cao|kho (nuot|tho)|chay mau (khong|mai|nhieu)|cap cuu|"
+    r"sung (to )?(lan|xuong)|lan xuong co|sot cao|kho (nuot|tho)|chay mau (khong|mai|nhieu)|chay mau (\w+ ){1,2}(khong cam|mai khong|nhieu qua)|cap cuu|"
     r"chan thuong ham|gay (ham|rang)|ngat|bat tinh"
 )
 
